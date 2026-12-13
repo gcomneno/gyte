@@ -18,20 +18,20 @@ Basato su [`yt-dlp`](https://github.com/yt-dlp/yt-dlp), con script pensati per c
 
 ## Requisiti
 - Linux / macOS (servono: `bash`, `sed`, `awk`, `xargs`)
-- Python 3 (se usi `yt-dlp` via pip)  
-  oppure il binario standalone di `yt-dlp` per Linux
-- `yt-dlp` nel PATH, ad esempio:
+- `yt-dlp` nel `PATH`. Per uso quotidiano, usa il gestore pacchetti di cui ti
+  fidi se offre una versione adatta, oppure installa il pacchetto ufficiale
+  [yt-dlp su PyPI](https://pypi.org/project/yt-dlp/) in un ambiente isolato con
+  [pipx](https://pipx.pypa.io/stable/), già disponibile sul sistema:
 
   ```bash
-  pip install yt-dlp
+  pipx install yt-dlp
+  command -v yt-dlp
   ```
 
-  oppure (esempio binario standalone):
-
-  ```bash
-  curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o ~/.local/bin/yt-dlp
-  chmod +x ~/.local/bin/yt-dlp
-  ```
+  Se il comando non è nel `PATH`, esegui `pipx ensurepath` e riapri la shell.
+  Questa è la via pratica per l'utente, non un pin per CI.
+  Per un esempio riproducibile con un artefatto verificato, vedi
+  [Installazione binaria verificata](#installazione-binaria-verificata-opzionale).
 
 - `ffmpeg` installato (per l'estrazione audio/video)
 
@@ -79,6 +79,73 @@ Clona il repository:
 git clone https://github.com/gcomneno/gyte.git
 cd gyte
 ```
+
+### Installazione binaria verificata (opzionale)
+
+Per sviluppo riproducibile, questo esempio GNU/Linux x86_64 usa un artefatto della
+[release ufficiale 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12),
+non il puntatore `latest`. Servono Bash, curl, GnuPG e GNU Coreutils. Il blocco
+controlla la chiave del progetto, la firma del manifesto e il checksum del solo
+artefatto scelto prima di installarlo. Se un controllo fallisce, non installa
+nulla. Non usa `sudo`, non importa chiavi nel portachiavi personale e non
+sovrascrive un comando esistente. Non usare questa strada insieme a pipx.
+
+```bash
+(
+  set -euo pipefail
+  version=2026.12.12
+  asset=yt-dlp_linux
+  signer=AC0CBBE6848D6A873464AF4E57CF65933B5A7581
+  key_commit=86991dfea6bcfd83eb25c29579026f60460aed13
+  base="https://github.com/yt-dlp/yt-dlp/releases/download/$version"
+
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  mkdir -m 700 "$work/gnupg"
+  cd "$work"
+
+  curl --proto '=https' --proto-redir '=https' -fsSL \
+    "https://raw.githubusercontent.com/yt-dlp/yt-dlp/$key_commit/public.key" -o public.key
+  for file in SHA2-256SUMS SHA2-256SUMS.sig "$asset"; do
+    curl --proto '=https' --proto-redir '=https' -fsSL "$base/$file" -o "$file"
+  done
+
+  fingerprint=$(gpg --no-options --batch --homedir "$work/gnupg" --no-autostart \
+    --with-colons --show-keys public.key |
+    awk -F: '$1 == "pub" { primary=1; next } $1 == "fpr" && primary { print $10; primary=0 }')
+  if [ "$fingerprint" != "$signer" ]; then
+    printf '%s\n' 'Firma yt-dlp: chiave inattesa, installazione annullata.' >&2
+    exit 1
+  fi
+  gpg --no-options --batch --homedir "$work/gnupg" --no-autostart --yes \
+    --output "$work/trusted-upstream.gpg" --dearmor public.key
+  gpg --no-options --batch --homedir "$work/gnupg" --no-autostart --no-default-keyring \
+    --keyring "$work/trusted-upstream.gpg" --no-auto-key-retrieve \
+    --verify SHA2-256SUMS.sig SHA2-256SUMS
+
+  awk -v asset="$asset" '
+    $2 == asset || $2 == "*" asset {
+      matched++; if (NF == 2 && length($1) == 64 && $1 ~ /^[[:xdigit:]]+$/) hash=$1
+    }
+    END { if (matched != 1 || hash == "") exit 1; printf "%s  %s\n", hash, asset }
+  ' SHA2-256SUMS > asset.sha256
+  sha256sum --strict --check asset.sha256
+
+  dest="$HOME/.local/bin/yt-dlp"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    printf 'Non sovrascrivo il comando esistente: %s\n' "$dest" >&2
+    exit 1
+  fi
+  install -d -- "${dest%/*}"
+  install -m 0755 -- "$asset" "$dest"
+)
+```
+
+Il portachiavi temporaneo non usa la rete di fiducia di GnuPG: l'identità della
+chiave è verificata confrontandone l'impronta con quella fissata nel blocco.
+
+`yt-dlp` è una dipendenza di terze parti: `gyte-install` installa solo i
+comandi GYTE e non scarica o aggiorna `yt-dlp`.
 
 ### Installazione rapida (script di install)
 Dalla root del progetto:
