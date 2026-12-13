@@ -56,11 +56,13 @@ jobs:
 
           shellcheck "${shell_files[@]}"
 
-      - name: Install yt-dlp (for smoke dry-run)
+      - name: Install supported yt-dlp (for smoke dry-run)
         run: |
           set -euo pipefail
-          python -m pip install --upgrade pip
-          python -m pip install yt-dlp
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --index-url https://pypi.org/simple --only-binary=:all: --no-deps \
+            --require-hashes -r .github/requirements/yt-dlp-ci.txt
+          printf 'Supported yt-dlp: '
           yt-dlp --version
 
       - name: Smoke test (offline / deterministic)
