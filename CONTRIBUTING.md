@@ -27,6 +27,24 @@ Se tocchi la CLI o i provider:
 - aggiungi test quando sensato
 - mantieni i comandi “umani” (UX prima della magia)
 
+### Dipendenza yt-dlp nei controlli
+
+- Il check richiesto **Shellcheck + smoke (deterministic)** usa la versione
+  e l'hash del wheel ufficiale definiti in
+  [`.github/requirements/yt-dlp-ci.txt`](.github/requirements/yt-dlp-ci.txt).
+  Il log di installazione stampa `Supported yt-dlp:`. Per aggiornare il
+  supporto, approva una PR che aggiorni versione e hash PyPI insieme e superi
+  lo smoke offline; gli aggiornamenti upstream non cambiano questa baseline.
+- **GYTE upstream compatibility (latest)** è un canary osservativo, **non
+  richiesto per il merge**. Risolve la release stabile corrente di PyPI
+  indipendentemente dal pin, stampa `Upstream yt-dlp:` e verifica i metadati
+  di un fixture locale. Non scarica media e non consulta YouTube. Una
+  mancata risoluzione o un contratto diverso fa fallire il canary visibilmente,
+  senza far fallire il check richiesto. Parte ogni martedì alle 07:17 UTC,
+  manualmente oppure su PR che modificano il canary o il suo test.
+- Il workflow manuale **yt-dlp dry-run** per YouTube resta separato; non fa
+  parte di questi due controlli.
+
 ## Tipi di contributi benvenuti
 - Bugfix riproducibili
 - Nuovi provider / miglioramenti pipeline

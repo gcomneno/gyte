@@ -1,0 +1,41 @@
+name: GYTE upstream compatibility (latest)
+
+on:
+  schedule:
+    - cron: '17 7 * * 2'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/yt-dlp-latest-canary.yml'
+      - 'tests/yt-dlp-canary.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  observe-latest:
+    name: yt-dlp latest compatibility (observational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Resolve current stable yt-dlp from PyPI
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --index-url https://pypi.org/simple --only-binary=:all: yt-dlp
+          printf 'Upstream yt-dlp: '
+          yt-dlp --version
+
+      - name: Observe local metadata contract (no media download)
+        run: bash tests/yt-dlp-canary.sh
