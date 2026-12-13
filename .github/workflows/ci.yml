@@ -78,20 +78,13 @@ jobs:
           echo ">> Smoke FAILED: rerun with bash -x (trace) to get logs"
           bash -x ./tests/smoke.sh
 
-      - name: pip-audit (optional AI deps)
+      - name: Verify the supported audit failure policy (offline)
+        run: python -m unittest discover -s tests -p test_supported_audit.py
+
+      - name: Install pip-audit for the supported baseline
         run: |
-          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --index-url https://pypi.org/simple 'pip-audit==2.10.1'
 
-          if [ ! -f requirements-optional.txt ]; then
-            echo "requirements-optional.txt non trovato, salto pip-audit."
-            exit 0
-          fi
-
-          python -m pip install --upgrade pip
-          pip install pip-audit
-
-          echo "Eseguo pip-audit su requirements-optional.txt (soft)..."
-          # soft: non fallisce la CI anche se trova vulnerabilità
-          if ! pip-audit -r requirements-optional.txt; then
-            echo "pip-audit ha trovato problemi, ma non blocco la CI (soft mode)."
-          fi
+      - name: pip-audit supported baseline (required)
+        run: python scripts/audit_supported_dependencies.py
