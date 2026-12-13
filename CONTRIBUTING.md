@@ -45,6 +45,28 @@ Se tocchi la CLI o i provider:
 - Il workflow manuale **yt-dlp dry-run** per YouTube resta separato; non fa
   parte di questi due controlli.
 
+### Policy `pip-audit`
+
+- Il check richiesto **Shellcheck + smoke (deterministic)** verifica con
+  `pip-audit` solo la baseline supportata: l'unico pacchetto e relativo hash in
+  [`.github/requirements/yt-dlp-ci.txt`](.github/requirements/yt-dlp-ci.txt).
+  Non risolve dipendenze aggiuntive, non aggiorna pacchetti e non usa la
+  versione del canary.
+- Ogni avviso riportato per questa baseline blocca il check, indipendentemente
+  da gravità e disponibilità di una correzione. Il log indica pacchetto,
+  versione e identificativo. Un avviso non prova che il codice sia sfruttabile
+  in GYTE: per falsi positivi o casi non applicabili si verifica e si documenta
+  il caso con l'advisory a monte; non sono supportate eccezioni silenziose o
+  esenzioni generiche. Il check resta bloccato finché il dato o il pin non è
+  corretto con una PR verificata.
+- Un errore del servizio/scanner, un timeout o una verifica incompleta
+  bloccano senza essere presentati come una vulnerabilità. Verifica
+  la fonte upstream e ripeti il controllo quando è di nuovo disponibile.
+- **GYTE optional AI dependency audit (observational)** controlla
+  `requirements-optional.txt` separatamente, ogni martedì alle 07:37 UTC
+  o manualmente. Il suo esito resta visibile ma non è richiesto per il merge;
+  un problema nel set AI non modifica la baseline supportata.
+
 ## Tipi di contributi benvenuti
 - Bugfix riproducibili
 - Nuovi provider / miglioramenti pipeline

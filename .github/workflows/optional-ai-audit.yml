@@ -1,0 +1,33 @@
+name: GYTE optional AI dependency audit (observational)
+
+on:
+  schedule:
+    - cron: '37 7 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  optional-ai:
+    name: Optional AI dependency audit (non-required)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install pip-audit
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --index-url https://pypi.org/simple 'pip-audit==2.10.1'
+
+      - name: Observe optional AI dependencies (reports only)
+        run: python -m pip_audit --strict --progress-spinner off -r requirements-optional.txt
